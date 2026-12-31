@@ -409,6 +409,29 @@
             display: flex;
             gap: 8px;
             margin-top: 10px;
+            flex-wrap: wrap;
+        }
+
+        .alarm-calendar-box {
+            margin-top: 12px;
+            padding: 12px;
+            border-radius: 10px;
+            background: rgba(121, 192, 255, 0.06);
+            border: 1px solid rgba(121, 192, 255, 0.22);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .alarm-calendar-box input {
+            width: 100%;
+            box-sizing: border-box;
+            background: #0d1117;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: var(--text-main);
+            border-radius: 8px;
+            padding: 8px;
+            font-size: 12px;
         }
 
         .alarm-perm-status {
@@ -566,11 +589,23 @@
         </div>
 
         <div class="alarm-actions">
-            <button type="button" id="test-alarm-btn" class="action-btn" style="margin-top: 0;">Probar sirena</button>
-            <button type="button" id="perm-alarm-btn" class="action-btn" style="margin-top: 0;">Permiso avisos</button>
+            <button type="button" id="test-alarm-btn" class="action-btn" style="margin-top: 0; flex: 1;">Probar sirena</button>
+            <button type="button" id="perm-alarm-btn" class="action-btn" style="margin-top: 0; flex: 1;">Permiso avisos</button>
+            <button type="button" id="export-ics-btn" class="action-btn" style="margin-top: 0; flex: 1;">Exportar .ics</button>
         </div>
         <div id="alarm-perm-status" class="alarm-perm-status">
             Estado de avisos: toca "Permiso avisos" o usa sirena y vibración en pantalla.
+        </div>
+
+        <div class="alarm-calendar-box">
+            <div style="font-size: 12px; font-weight: 700; color: var(--accent-blue);">Sincronización automática Google Calendar</div>
+            <input type="url" id="gcal-webhook-url" placeholder="URL Web App de Google Apps Script..." aria-label="URL de webhook de Google Calendar">
+            <input type="password" id="gcal-webhook-token" placeholder="Token secreto (opcional)" aria-label="Token de webhook de Google Calendar">
+            <div style="display: flex; gap: 8px;">
+                <button type="button" id="save-gcal-btn" class="action-btn" style="margin-top: 0; background: rgba(121, 192, 255, 0.18); color: var(--accent-blue);">Guardar sync</button>
+                <button type="button" id="sync-gcal-now-btn" class="action-btn" style="margin-top: 0; background: rgba(86, 211, 100, 0.18); color: var(--accent-green);">Sincronizar ahora</button>
+            </div>
+            <div id="gcal-sync-status" class="alarm-perm-status" style="margin-top: 0;">Google Calendar: no configurado.</div>
         </div>
 
         <div id="alarms-list" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;"></div>
@@ -670,6 +705,8 @@
     let selectedAlarmDays = [0, 1, 2, 3, 4, 5, 6];
     let activeAlarmId = null;
     let alarmSoundInterval = null;
+    let gcalConfig = { url: "", token: "" };
+    let gcalSyncTimer = null;
 
     let fechaHabitos = new Date();
     let fechaActualCalendario = new Date();
@@ -774,6 +811,13 @@
         activitiesByDate = data.activitiesByDate || {};
         customActivities = Array.isArray(data.customActivities) ? data.customActivities : [];
         alarms = Array.isArray(data.alarms) ? data.alarms : [];
+        if (data.gcalConfig && typeof data.gcalConfig === "object") {
+            gcalConfig = {
+                url: data.gcalConfig.url || "",
+                token: data.gcalConfig.token || ""
+            };
+        }
+        syncGcalInputs();
         document.getElementById('crisis-letter').value = crisisLetterText;
         calcularFechaInicioDesdeCalendario();
         renderizarCalendario();
@@ -806,9 +850,11 @@
             crisisLetter: document.getElementById('crisis-letter').value,
             activitiesByDate,
             customActivities,
-            alarms
+            alarms,
+            gcalConfig
         };
         guardarRespaldoLocal(payload);
+        programarSyncGoogleCalendar();
 
         if (!firebaseReady || !userRef) {
             document.getElementById('status').innerText = "Vista previa local";
@@ -1115,26 +1161,110 @@
         banner.hidden = false;
     });
 
-    document.getElementById('perm-alarm-btn').addEventListener('click', async () => {
-        const aviso = document.getElementById('alarm-perm-status');
-        if (!('Notification' in window)) {
-            if (aviso) {
-                aviso.textContent = 'Sin notificaciones del sistema aquí: se usará sirena y vibración en pantalla.';
-            }
+    function syncGcalInputs() {
+        const urlEl = document.getElementById('gcal-webhook-url');
+        const tokenEl = document.getElementById('gcal-webhook-token');
+        const statusEl = document.getElementById('gcal-sync-status');
+        if (urlEl) urlEl.value = gcalConfig.url || "";
+        if (tokenEl) tokenEl.value = gcalConfig.token || "";
+        if (statusEl) {
+            statusEl.textContent = gcalConfig.url
+                ? "Google Calendar: listo para sincronización automática."
+                : "Google Calendar: no configurado.";
+        }
+    }
+
+    async function enviarAlarmasAGoogleCalendar(manual = false) {
+        const statusEl = document.getElementById('gcal-sync-status');
+        if (!gcalConfig.url) {
+            if (statusEl) statusEl.textContent = "Google Calendar: agrega primero la URL del webhook.";
             return;
         }
         try {
-            const perm = await Notification.requestPermission();
-            if (aviso) {
-                aviso.textContent = perm === 'granted'
-                    ? 'Avisos del sistema activados.'
-                    : 'Permiso no concedido; se usará sirena y vibración en pantalla.';
+            await fetch(gcalConfig.url, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify({
+                    token: gcalConfig.token || "",
+                    alarms
+                })
+            });
+            if (statusEl) {
+                const hora = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+                statusEl.textContent = `Google Calendar: enviado (${hora})${manual ? " · manual" : " · auto"}.`;
             }
-        } catch (e) {
-            if (aviso) {
-                aviso.textContent = 'No se pudo solicitar permiso aquí; se usará sirena y vibración en pantalla.';
-            }
+        } catch (err) {
+            console.warn("Error sincronizando Google Calendar:", err);
+            if (statusEl) statusEl.textContent = "Google Calendar: error al enviar.";
         }
+    }
+
+    function programarSyncGoogleCalendar() {
+        if (!gcalConfig.url) return;
+        clearTimeout(gcalSyncTimer);
+        gcalSyncTimer = setTimeout(() => enviarAlarmasAGoogleCalendar(false), 1200);
+    }
+
+    function exportarAlarmasICS() {
+        const mapDias = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+        const ahora = new Date();
+        const stamp = ahora.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+        const eventos = alarms
+            .filter(a => a.enabled && a.time)
+            .map((a, idx) => {
+                const [hh, mm] = a.time.split(':').map(Number);
+                const inicio = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate(), hh, mm, 0);
+                const fin = new Date(inicio.getTime() + 5 * 60000);
+                const fmt = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}00`;
+                const byDay = (a.days && a.days.length ? a.days : [0, 1, 2, 3, 4, 5, 6]).map(d => mapDias[d]).join(',');
+                return [
+                    'BEGIN:VEVENT',
+                    `UID:daybreath-${a.id || idx}@4ndr3z182023.github.io`,
+                    `DTSTAMP:${stamp}`,
+                    `DTSTART:${fmt(inicio)}`,
+                    `DTEND:${fmt(fin)}`,
+                    `RRULE:FREQ=WEEKLY;BYDAY=${byDay}`,
+                    `SUMMARY:Daybreath: ${a.label || 'Recordatorio'}`,
+                    'END:VEVENT'
+                ].join('\r\n');
+            });
+
+        if (!eventos.length) {
+            mostrarAvisoModal("Sin alarmas activas", "Activa o crea al menos una alarma para exportar el archivo .ics.");
+            return;
+        }
+
+        const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Daybreath//ES', ...eventos, 'END:VCALENDAR'].join('\r\n');
+        const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'daybreath-alarmas.ics';
+        link.click();
+        URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('export-ics-btn').addEventListener('click', exportarAlarmasICS);
+
+    document.getElementById('save-gcal-btn').addEventListener('click', () => {
+        gcalConfig = {
+            url: document.getElementById('gcal-webhook-url').value.trim(),
+            token: document.getElementById('gcal-webhook-token').value.trim()
+        };
+        syncGcalInputs();
+        guardarEnFirebase();
+        mostrarAvisoModal("Google Calendar", "Configuración de sincronización guardada.");
+    });
+
+    document.getElementById('sync-gcal-now-btn').addEventListener('click', () => {
+        gcalConfig = {
+            url: document.getElementById('gcal-webhook-url').value.trim(),
+            token: document.getElementById('gcal-webhook-token').value.trim()
+        };
+        syncGcalInputs();
+        guardarEnFirebase();
+        enviarAlarmasAGoogleCalendar(true);
     });
 
     document.getElementById('dismiss-alarm-btn').addEventListener('click', () => {
