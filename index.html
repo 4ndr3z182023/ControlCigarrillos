@@ -411,6 +411,13 @@
             margin-top: 10px;
         }
 
+        .alarm-perm-status {
+            margin-top: 8px;
+            font-size: 12px;
+            color: var(--text-sub);
+            line-height: 1.35;
+        }
+
         .alarm-item {
             display: flex;
             align-items: center;
@@ -434,6 +441,46 @@
             border: 1px solid var(--accent-alert);
             font-size: 13px;
         }
+
+        /* --- Modal de confirmación sin alert/confirm --- */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.72);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 50;
+        }
+
+        .modal-backdrop[hidden] { display: none; }
+
+        .modal-box {
+            width: 100%;
+            max-width: 340px;
+            background: var(--card-bg);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 14px;
+            padding: 18px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+        .modal-body { font-size: 13px; color: var(--text-sub); line-height: 1.45; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+        .modal-btn {
+            border: 0;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .modal-btn.cancel { background: rgba(255, 255, 255, 0.1); color: var(--text-main); }
+        .modal-btn.danger { background: var(--red-smoked); color: #fff; }
+        .modal-btn.primary { background: var(--accent-blue); color: #0d1117; }
     </style>
 </head>
 <body>
@@ -522,6 +569,9 @@
             <button type="button" id="test-alarm-btn" class="action-btn" style="margin-top: 0;">Probar sonido</button>
             <button type="button" id="perm-alarm-btn" class="action-btn" style="margin-top: 0;">Permiso avisos</button>
         </div>
+        <div id="alarm-perm-status" class="alarm-perm-status">
+            Estado de avisos: toca "Permiso avisos" o usa sonido y vibración en pantalla.
+        </div>
 
         <div id="alarms-list" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;"></div>
 
@@ -574,6 +624,15 @@
         <div id="support-message" class="support-message" hidden></div>
         
         <button type="button" class="reset-btn" onclick="registrarRecaida()">Fumé / Registrar recaída</button>
+    </div>
+</div>
+
+<!-- Modal interno (reemplaza alert/confirm) -->
+<div id="app-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true">
+    <div class="modal-box">
+        <div id="modal-title" class="modal-title"></div>
+        <div id="modal-body" class="modal-body"></div>
+        <div id="modal-actions" class="modal-actions"></div>
     </div>
 </div>
 
@@ -657,6 +716,55 @@
         { sec: 473040000, desc: "15 años — El riesgo de enfermedad cardíaca es igual al de una persona que nunca fumó." }
     ];
 
+    function mostrarAvisoModal(titulo, mensaje) {
+        const backdrop = document.getElementById('app-modal');
+        const titleEl = document.getElementById('modal-title');
+        const bodyEl = document.getElementById('modal-body');
+        const actionsEl = document.getElementById('modal-actions');
+
+        titleEl.textContent = titulo;
+        bodyEl.textContent = mensaje;
+        actionsEl.innerHTML = '';
+
+        const okBtn = document.createElement('button');
+        okBtn.type = 'button';
+        okBtn.className = 'modal-btn primary';
+        okBtn.textContent = 'Aceptar';
+        okBtn.addEventListener('click', () => { backdrop.hidden = true; });
+        actionsEl.appendChild(okBtn);
+        backdrop.hidden = false;
+    }
+
+    function confirmarModal(titulo, mensaje, onConfirm) {
+        const backdrop = document.getElementById('app-modal');
+        const titleEl = document.getElementById('modal-title');
+        const bodyEl = document.getElementById('modal-body');
+        const actionsEl = document.getElementById('modal-actions');
+
+        titleEl.textContent = titulo;
+        bodyEl.textContent = mensaje;
+        actionsEl.innerHTML = '';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'modal-btn cancel';
+        cancelBtn.textContent = 'Cancelar';
+        cancelBtn.addEventListener('click', () => { backdrop.hidden = true; });
+
+        const confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'modal-btn danger';
+        confirmBtn.textContent = 'Confirmar';
+        confirmBtn.addEventListener('click', () => {
+            backdrop.hidden = true;
+            onConfirm();
+        });
+
+        actionsEl.appendChild(cancelBtn);
+        actionsEl.appendChild(confirmBtn);
+        backdrop.hidden = false;
+    }
+
     function fechaLocalStr(fecha = new Date()) {
         const año = fecha.getFullYear();
         const mes = String(fecha.getMonth() + 1).padStart(2, '0');
@@ -729,16 +837,21 @@
     // --- ACCIONES ---
     window.guardarCarta = function() {
         guardarEnFirebase();
-        alert("¡Carta guardada con éxito!");
+        mostrarAvisoModal("Carta guardada", "¡Tu carta de apoyo se guardó correctamente!");
     };
 
     window.registrarRecaida = function() {
-        if (confirm("¿Estás seguro de registrar una recaída? Se marcará el día de hoy como fumado.")) {
-            const hoyStr = fechaLocalStr();
-            calendarDays[hoyStr] = "smoked";
-            calcularFechaInicioDesdeCalendario();
-            guardarEnFirebase();
-        }
+        confirmarModal(
+            "Registrar recaída",
+            "¿Estás seguro de registrar una recaída? Se marcará el día de hoy como fumado.",
+            () => {
+                const hoyStr = fechaLocalStr();
+                calendarDays[hoyStr] = "smoked";
+                calcularFechaInicioDesdeCalendario();
+                renderizarCalendario();
+                guardarEnFirebase();
+            }
+        );
     };
 
     window.cambiarMes = function(delta) {
@@ -813,14 +926,18 @@
                 deleteButton.addEventListener('click', (event) => {
                     event.preventDefault();
                     event.stopPropagation();
-                    if (confirm(`¿Eliminar la actividad "${actividad.nombre}"?`)) {
-                        customActivities = customActivities.filter((item) => item.id !== actividad.id);
-                        Object.keys(activitiesByDate).forEach((fecha) => {
-                            if (activitiesByDate[fecha][actividad.id]) delete activitiesByDate[fecha][actividad.id];
-                        });
-                        renderizarActividades();
-                        guardarEnFirebase();
-                    }
+                    confirmarModal(
+                        "Eliminar actividad",
+                        `¿Eliminar la actividad "${actividad.nombre}"?`,
+                        () => {
+                            customActivities = customActivities.filter((item) => item.id !== actividad.id);
+                            Object.keys(activitiesByDate).forEach((fecha) => {
+                                if (activitiesByDate[fecha][actividad.id]) delete activitiesByDate[fecha][actividad.id];
+                            });
+                            renderizarActividades();
+                            guardarEnFirebase();
+                        }
+                    );
                 });
             }
             checkbox.addEventListener('change', () => {
@@ -868,25 +985,35 @@
 
     // --- ALARMAS ANDROID ---
     function reproducirTonoAlarma() {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const now = ctx.currentTime;
-        [0, 0.35, 0.7, 1.05].forEach((offset) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(880, now + offset);
-            gain.gain.setValueAtTime(0.001, now + offset);
-            gain.gain.exponentialRampToValueAtTime(0.22, now + offset + 0.03);
-            gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.28);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now + offset);
-            osc.stop(now + offset + 0.3);
-        });
-        if (navigator.vibrate) {
-            navigator.vibrate([400, 200, 400, 200, 600]);
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+                const ctx = new AudioCtx();
+                const now = ctx.currentTime;
+                [0, 0.35, 0.7, 1.05].forEach((offset) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, now + offset);
+                    gain.gain.setValueAtTime(0.001, now + offset);
+                    gain.gain.exponentialRampToValueAtTime(0.22, now + offset + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.28);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + offset);
+                    osc.stop(now + offset + 0.3);
+                });
+            }
+        } catch (e) {
+            console.warn("AudioContext bloqueado o no disponible:", e);
+        }
+
+        try {
+            if (navigator.vibrate) {
+                navigator.vibrate([400, 200, 400, 200, 600]);
+            }
+        } catch (e) {
+            console.warn("Vibración no disponible:", e);
         }
     }
 
@@ -966,12 +1093,25 @@
     document.getElementById('test-alarm-btn').addEventListener('click', reproducirTonoAlarma);
 
     document.getElementById('perm-alarm-btn').addEventListener('click', async () => {
+        const aviso = document.getElementById('alarm-perm-status');
         if (!('Notification' in window)) {
-            alert('Este navegador no soporta notificaciones.');
+            if (aviso) {
+                aviso.textContent = 'Sin notificaciones del sistema aquí: se usará sonido y vibración en pantalla.';
+            }
             return;
         }
-        const perm = await Notification.requestPermission();
-        alert(perm === 'granted' ? 'Avisos activados.' : 'Permiso denegado o pendiente.');
+        try {
+            const perm = await Notification.requestPermission();
+            if (aviso) {
+                aviso.textContent = perm === 'granted'
+                    ? 'Avisos del sistema activados.'
+                    : 'Permiso no concedido; se usará sonido y vibración en pantalla.';
+            }
+        } catch (e) {
+            if (aviso) {
+                aviso.textContent = 'No se pudo solicitar permiso aquí; se usará sonido y vibración en pantalla.';
+            }
+        }
     });
 
     document.getElementById('dismiss-alarm-btn').addEventListener('click', () => {
@@ -997,29 +1137,44 @@
         guardarEnFirebase();
     });
 
-    setInterval(() => {
+    function revisarAlarmas() {
         const now = new Date();
-        const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const currentMinutes = now.getHours() * 60 + now.getMinutes();
         const todayKey = fechaLocalStr(now);
         const dayOfWeek = now.getDay();
 
         alarms.forEach((alarm) => {
-            const days = alarm.days || [0,1,2,3,4,5,6];
-            if (!alarm.enabled || !days.includes(dayOfWeek) || alarm.time !== hhmm || alarm.lastFired === todayKey) return;
+            const days = alarm.days || [0, 1, 2, 3, 4, 5, 6];
+            const [hh, mm] = (alarm.time || '00:00').split(':').map(Number);
+            const alarmMinutes = hh * 60 + mm;
+            const due = currentMinutes >= alarmMinutes && (currentMinutes - alarmMinutes) <= 10;
+
+            if (!alarm.enabled || !days.includes(dayOfWeek) || !due || alarm.lastFired === todayKey) return;
+
             alarm.lastFired = todayKey;
             activeAlarmId = alarm.id;
             guardarEnFirebase();
             reproducirTonoAlarma();
 
             const banner = document.getElementById('alarm-banner');
-            document.getElementById('alarm-banner-text').textContent = `Alarma ${alarm.time}: ${alarm.label || 'Respira y mantente libre de humo'}`;
+            document.getElementById('alarm-banner-text').textContent =
+                `Alarma ${alarm.time}: ${alarm.label || 'Respira y mantente libre de humo'}`;
             banner.hidden = false;
 
             if ('Notification' in window && Notification.permission === 'granted') {
-                new Notification('Daybreath', { body: alarm.label || 'Hora de tu hábito o chequeo de crisis.' });
+                try {
+                    new Notification('Daybreath', { body: alarm.label || 'Hora de tu hábito o chequeo de crisis.' });
+                } catch (e) {
+                    console.warn("Notificación no disponible en este contenedor:", e);
+                }
             }
         });
-    }, 15000);
+    }
+
+    setInterval(revisarAlarmas, 2000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) revisarAlarmas();
+    });
 
     // --- CALENDARIO ---
     function renderizarCalendario() {
