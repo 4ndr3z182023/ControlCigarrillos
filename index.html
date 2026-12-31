@@ -130,7 +130,6 @@
         .day-cell.empty { background: transparent; cursor: default; }
         .day-cell.today { border: 1px solid var(--accent-blue); }
 
-        /* Estados del calendario */
         .day-cell.smoke-free {
             background-color: rgba(121, 192, 255, 0.2);
             color: var(--accent-blue);
@@ -250,8 +249,8 @@
         }
 
         .activity-copy { flex: 1; }
-        .activity-name { font-size: 14px; font-weight: 600; }
-        .activity-time { font-size: 11px; color: var(--text-sub); margin-top: 2px; }
+        .activity-name { font-size: 14px; font-weight: 600; display: block; }
+        .activity-time { font-size: 11px; color: var(--text-sub); margin-top: 2px; display: block; }
 
         .activity-cookie {
             margin-top: 14px;
@@ -361,6 +360,80 @@
             margin-top: 12px;
             width: 100%;
         }
+
+        /* --- Alarmas Android --- */
+        .alarm-form {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .alarm-form input[type="time"],
+        .alarm-form input[type="text"] {
+            background: #0d1117;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: var(--text-main);
+            border-radius: 8px;
+            padding: 9px;
+            box-sizing: border-box;
+        }
+
+        .alarm-form input[type="time"] { flex: 1; min-width: 105px; }
+        .alarm-form input[type="text"] { flex: 2; min-width: 140px; }
+
+        .alarm-days {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+            margin-top: 8px;
+        }
+
+        .alarm-day-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: var(--text-sub);
+            border-radius: 6px;
+            padding: 6px 0;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .alarm-day-btn.active {
+            background: rgba(121, 192, 255, 0.22);
+            border-color: var(--accent-blue);
+            color: var(--accent-blue);
+        }
+
+        .alarm-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .alarm-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+        }
+
+        .alarm-banner {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            padding: 12px;
+            border-radius: 10px;
+            background: rgba(255, 166, 87, 0.14);
+            border: 1px solid var(--accent-alert);
+            font-size: 13px;
+        }
     </style>
 </head>
 <body>
@@ -422,13 +495,52 @@
         <div class="activity-cookie" id="activity-cookie" hidden></div>
     </div>
 
-    <!-- CARD 3: CALENDARIO -->
+    <!-- CARD 4: ALARMAS PARA ANDROID -->
+    <div class="card" id="alarms-card">
+        <div class="card-header">• Alarmas de apoyo (Android)</div>
+        <div style="font-size: 12px; color: var(--text-sub); margin-bottom: 10px;">
+            Activas mientras Daybreath esté abierta o instalada como acceso directo. Para despertar el teléfono bloqueado, duplica el horario en la alarma nativa.
+        </div>
+
+        <div class="alarm-form">
+            <input type="time" id="alarm-time" value="08:00" aria-label="Hora de alarma">
+            <input type="text" id="alarm-label" maxlength="40" placeholder="Ej.: Agua o prevención" aria-label="Etiqueta de alarma">
+            <button type="button" id="add-alarm-btn" style="background: var(--accent-blue); border: 0; color: #0d1117; border-radius: 8px; padding: 9px 14px; font-weight: 700; cursor: pointer;">Agregar</button>
+        </div>
+
+        <div class="alarm-days" id="alarm-days-selector" aria-label="Días de repetición">
+            <button type="button" class="alarm-day-btn active" data-day="0">D</button>
+            <button type="button" class="alarm-day-btn active" data-day="1">L</button>
+            <button type="button" class="alarm-day-btn active" data-day="2">M</button>
+            <button type="button" class="alarm-day-btn active" data-day="3">M</button>
+            <button type="button" class="alarm-day-btn active" data-day="4">J</button>
+            <button type="button" class="alarm-day-btn active" data-day="5">V</button>
+            <button type="button" class="alarm-day-btn active" data-day="6">S</button>
+        </div>
+
+        <div class="alarm-actions">
+            <button type="button" id="test-alarm-btn" class="action-btn" style="margin-top: 0;">Probar sonido</button>
+            <button type="button" id="perm-alarm-btn" class="action-btn" style="margin-top: 0;">Permiso avisos</button>
+        </div>
+
+        <div id="alarms-list" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;"></div>
+
+        <div id="alarm-banner" class="alarm-banner" hidden>
+            <span id="alarm-banner-text"></span>
+            <div style="display: flex; gap: 6px; flex-shrink: 0;">
+                <button type="button" id="snooze-alarm-btn" style="background: var(--accent-alert); color: #0d1117; border: 0; border-radius: 6px; padding: 6px 8px; font-weight: 700; cursor: pointer;">+5 min</button>
+                <button type="button" id="dismiss-alarm-btn" style="background: rgba(255,255,255,0.15); color: var(--text-main); border: 0; border-radius: 6px; padding: 6px 8px; cursor: pointer;">Listo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CARD 5: CALENDARIO -->
     <div class="card">
         <div class="card-header">• Calendario (Tacha los días sin fumar)</div>
         <div class="calendar-header">
-            <button onclick="cambiarMes(-1)">&lt;</button>
+            <button type="button" onclick="cambiarMes(-1)">&lt;</button>
             <strong id="month-label"></strong>
-            <button onclick="cambiarMes(1)">&gt;</button>
+            <button type="button" onclick="cambiarMes(1)">&gt;</button>
         </div>
         <div class="calendar-grid" id="calendar-grid"></div>
         
@@ -438,7 +550,7 @@
         </div>
     </div>
 
-    <!-- CARD 4: RECUPERADO -->
+    <!-- CARD 6: RECUPERADO -->
     <div class="card">
         <div class="card-header">• Recuperado (Reclaimed)</div>
         <div class="metric-title">Dinero ahorrado</div>
@@ -451,17 +563,17 @@
         <div style="font-size: 11px; color: var(--text-sub); margin-top: 4px;">+11 minutos por cada cigarrillo que evites.</div>
     </div>
 
-    <!-- CARD 5: CRISIS -->
+    <!-- CARD 7: CRISIS -->
     <div class="crisis-card">
         <div class="crisis-title">Quiero fumar justo ahora</div>
         <div style="font-size: 12px; color: var(--text-sub);">Escribe una carta ahora para que te sostenga cuando vaciles.</div>
         
         <textarea id="crisis-letter" rows="3" placeholder="Escribe aquí tu carta a tu 'yo en crisis'..."></textarea>
-        <button class="action-btn" onclick="guardarCarta()">Guardar carta de apoyo</button>
-        <button class="action-btn" onclick="mostrarMensajeNoFumar()">Necesito apoyo para no fumar</button>
+        <button type="button" class="action-btn" onclick="guardarCarta()">Guardar carta de apoyo</button>
+        <button type="button" class="action-btn" onclick="mostrarMensajeNoFumar()">Necesito apoyo para no fumar</button>
         <div id="support-message" class="support-message" hidden></div>
         
-        <button class="reset-btn" onclick="registrarRecaida()">Fumé / Registrar recaída</button>
+        <button type="button" class="reset-btn" onclick="registrarRecaida()">Fumé / Registrar recaída</button>
     </div>
 </div>
 
@@ -481,19 +593,24 @@
         measurementId: "G-2YHZSXZ5ZC"
     };
 
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-    const userRef = ref(db, 'usuario_demo');
-
-    // AJUSTES DEL USUARIO
+    const LOCAL_BACKUP_KEY = "daybreath_backup_v1";
     const cigsPerDay = 3;
     const pricePerCig = 1000;
 
+    let app = null;
+    let db = null;
+    let userRef = null;
+    let firebaseReady = false;
+
     let lastSmokedDate = null;
-    let calendarDays = {}; 
+    let calendarDays = {};
     let crisisLetterText = "";
     let activitiesByDate = {};
     let customActivities = [];
+    let alarms = [];
+    let selectedAlarmDays = [0, 1, 2, 3, 4, 5, 6];
+    let activeAlarmId = null;
+
     let fechaHabitos = new Date();
     let fechaActualCalendario = new Date();
 
@@ -540,49 +657,73 @@
         { sec: 473040000, desc: "15 años — El riesgo de enfermedad cardíaca es igual al de una persona que nunca fumó." }
     ];
 
-    // Cargar datos desde Firebase
-    onValue(userRef, (snapshot) => {
-        const data = snapshot.val();
-        if (data) {
-            calendarDays = data.calendarDays || {};
-            crisisLetterText = data.crisisLetter || "";
-            activitiesByDate = data.activitiesByDate || {};
-            customActivities = Array.isArray(data.customActivities) ? data.customActivities : [];
-            document.getElementById('crisis-letter').value = crisisLetterText;
-            document.getElementById('status').innerText = "Sincronizado";
-        }
+    function fechaLocalStr(fecha = new Date()) {
+        const año = fecha.getFullYear();
+        const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+        const dia = String(fecha.getDate()).padStart(2, '0');
+        return `${año}-${mes}-${dia}`;
+    }
+
+    function aplicarDatos(data) {
+        if (!data) return;
+        calendarDays = data.calendarDays || {};
+        crisisLetterText = data.crisisLetter || "";
+        activitiesByDate = data.activitiesByDate || {};
+        customActivities = Array.isArray(data.customActivities) ? data.customActivities : [];
+        alarms = Array.isArray(data.alarms) ? data.alarms : [];
+        document.getElementById('crisis-letter').value = crisisLetterText;
         calcularFechaInicioDesdeCalendario();
         renderizarCalendario();
         renderizarActividades();
+        renderizarAlarmas();
         actualizarTodo();
-    });
+    }
 
-    async function guardarEnFirebase() {
+    function guardarRespaldoLocal(payload) {
         try {
-            await set(userRef, {
-                lastSmoked: lastSmokedDate ? lastSmokedDate.toISOString() : new Date().toISOString(),
-                calendarDays: calendarDays,
-                crisisLetter: document.getElementById('crisis-letter').value,
-                activitiesByDate: activitiesByDate,
-                customActivities: customActivities
-            });
-            document.getElementById('status').innerText = "Sincronizado";
+            localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(payload));
         } catch (e) {
-            console.error("Error al guardar:", e);
+            console.warn("No se pudo guardar respaldo local:", e);
         }
     }
 
-    // Calcula automáticamente la fecha de inicio usando el día más antiguo tachado como "Libre de humo"
+    function leerRespaldoLocal() {
+        try {
+            const raw = localStorage.getItem(LOCAL_BACKUP_KEY);
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    async function guardarEnFirebase() {
+        const payload = {
+            lastSmoked: lastSmokedDate ? lastSmokedDate.toISOString() : new Date().toISOString(),
+            calendarDays,
+            crisisLetter: document.getElementById('crisis-letter').value,
+            activitiesByDate,
+            customActivities,
+            alarms
+        };
+        guardarRespaldoLocal(payload);
+
+        if (!firebaseReady || !userRef) {
+            document.getElementById('status').innerText = "Local";
+            return;
+        }
+
+        try {
+            await set(userRef, payload);
+            document.getElementById('status').innerText = "Sincronizado";
+        } catch (e) {
+            console.error("Error al guardar:", e);
+            document.getElementById('status').innerText = "Local (sin red)";
+        }
+    }
+
     function calcularFechaInicioDesdeCalendario() {
         const diasAzules = Object.keys(calendarDays).filter(fecha => calendarDays[fecha] === "free").sort();
-        
-        if (diasAzules.length > 0) {
-            // Toma el primer día tachado a las 00:00:00 h
-            lastSmokedDate = new Date(diasAzules[0] + "T00:00:00");
-        } else {
-            // Si no hay días tachados, toma la hora actual por defecto
-            lastSmokedDate = new Date();
-        }
+        lastSmokedDate = diasAzules.length > 0 ? new Date(diasAzules[0] + "T00:00:00") : new Date();
     }
 
     // --- ACCIONES ---
@@ -609,17 +750,10 @@
         if (!calendarDays[fechaStr]) calendarDays[fechaStr] = "free";
         else if (calendarDays[fechaStr] === "free") calendarDays[fechaStr] = "smoked";
         else delete calendarDays[fechaStr];
-        
         calcularFechaInicioDesdeCalendario();
+        renderizarCalendario();
         guardarEnFirebase();
     };
-
-    function fechaLocalStr(fecha = new Date()) {
-        const año = fecha.getFullYear();
-        const mes = String(fecha.getMonth() + 1).padStart(2, '0');
-        const dia = String(fecha.getDate()).padStart(2, '0');
-        return `${año}-${mes}-${dia}`;
-    }
 
     function desplazarDiaHabitos(delta) {
         fechaHabitos.setDate(fechaHabitos.getDate() + delta);
@@ -732,19 +866,172 @@
         cookie.innerHTML = `<strong>¡Excelente!</strong> ${actividad.nombre}: ${actividad.frase}`;
     }
 
-    // --- RENDERIZADO ---
+    // --- ALARMAS ANDROID ---
+    function reproducirTonoAlarma() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [0, 0.35, 0.7, 1.05].forEach((offset) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, now + offset);
+            gain.gain.setValueAtTime(0.001, now + offset);
+            gain.gain.exponentialRampToValueAtTime(0.22, now + offset + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.28);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.3);
+        });
+        if (navigator.vibrate) {
+            navigator.vibrate([400, 200, 400, 200, 600]);
+        }
+    }
+
+    const etiquetasDias = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+
+    document.querySelectorAll('.alarm-day-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const day = Number(btn.dataset.day);
+            if (selectedAlarmDays.includes(day)) {
+                if (selectedAlarmDays.length > 1) {
+                    selectedAlarmDays = selectedAlarmDays.filter((d) => d !== day);
+                    btn.classList.remove('active');
+                }
+            } else {
+                selectedAlarmDays.push(day);
+                selectedAlarmDays.sort();
+                btn.classList.add('active');
+            }
+        });
+    });
+
+    function renderizarAlarmas() {
+        const list = document.getElementById('alarms-list');
+        if (!list) return;
+        list.innerHTML = '';
+
+        alarms.forEach((alarm) => {
+            const diasTexto = (alarm.days || [0,1,2,3,4,5,6]).map((d) => etiquetasDias[d]).join(' ');
+            const row = document.createElement('div');
+            row.className = 'alarm-item';
+            row.innerHTML = `
+                <div>
+                    <strong style="color:var(--accent-blue);font-size:15px;">${alarm.time}</strong>
+                    <span style="margin-left:8px;font-size:13px;">${alarm.label || 'Recordatorio Daybreath'}</span>
+                    <div style="font-size:11px;color:var(--text-sub);margin-top:2px;">${diasTexto}</div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <input type="checkbox" ${alarm.enabled ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent-green);">
+                    <button type="button" style="background:transparent;border:0;color:var(--red-smoked);font-size:18px;cursor:pointer;" aria-label="Eliminar alarma">×</button>
+                </div>`;
+
+            const toggle = row.querySelector('input[type="checkbox"]');
+            const delBtn = row.querySelector('button');
+
+            toggle.addEventListener('change', () => {
+                alarm.enabled = toggle.checked;
+                guardarEnFirebase();
+            });
+
+            delBtn.addEventListener('click', () => {
+                alarms = alarms.filter((a) => a.id !== alarm.id);
+                renderizarAlarmas();
+                guardarEnFirebase();
+            });
+
+            list.appendChild(row);
+        });
+    }
+
+    document.getElementById('add-alarm-btn').addEventListener('click', () => {
+        const time = document.getElementById('alarm-time').value;
+        const label = document.getElementById('alarm-label').value.trim();
+        if (!time) return;
+        alarms.push({
+            id: `alm-${Date.now()}`,
+            time,
+            label,
+            days: [...selectedAlarmDays],
+            enabled: true,
+            lastFired: ''
+        });
+        document.getElementById('alarm-label').value = '';
+        renderizarAlarmas();
+        guardarEnFirebase();
+    });
+
+    document.getElementById('test-alarm-btn').addEventListener('click', reproducirTonoAlarma);
+
+    document.getElementById('perm-alarm-btn').addEventListener('click', async () => {
+        if (!('Notification' in window)) {
+            alert('Este navegador no soporta notificaciones.');
+            return;
+        }
+        const perm = await Notification.requestPermission();
+        alert(perm === 'granted' ? 'Avisos activados.' : 'Permiso denegado o pendiente.');
+    });
+
+    document.getElementById('dismiss-alarm-btn').addEventListener('click', () => {
+        activeAlarmId = null;
+        document.getElementById('alarm-banner').hidden = true;
+    });
+
+    document.getElementById('snooze-alarm-btn').addEventListener('click', () => {
+        const base = new Date(Date.now() + 5 * 60000);
+        const hh = String(base.getHours()).padStart(2, '0');
+        const mm = String(base.getMinutes()).padStart(2, '0');
+        alarms.push({
+            id: `snz-${Date.now()}`,
+            time: `${hh}:${mm}`,
+            label: 'Pospuesta (+5 min)',
+            days: [base.getDay()],
+            enabled: true,
+            lastFired: ''
+        });
+        activeAlarmId = null;
+        document.getElementById('alarm-banner').hidden = true;
+        renderizarAlarmas();
+        guardarEnFirebase();
+    });
+
+    setInterval(() => {
+        const now = new Date();
+        const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const todayKey = fechaLocalStr(now);
+        const dayOfWeek = now.getDay();
+
+        alarms.forEach((alarm) => {
+            const days = alarm.days || [0,1,2,3,4,5,6];
+            if (!alarm.enabled || !days.includes(dayOfWeek) || alarm.time !== hhmm || alarm.lastFired === todayKey) return;
+            alarm.lastFired = todayKey;
+            activeAlarmId = alarm.id;
+            guardarEnFirebase();
+            reproducirTonoAlarma();
+
+            const banner = document.getElementById('alarm-banner');
+            document.getElementById('alarm-banner-text').textContent = `Alarma ${alarm.time}: ${alarm.label || 'Respira y mantente libre de humo'}`;
+            banner.hidden = false;
+
+            if ('Notification' in window && Notification.permission === 'granted') {
+                new Notification('Daybreath', { body: alarm.label || 'Hora de tu hábito o chequeo de crisis.' });
+            }
+        });
+    }, 15000);
+
+    // --- CALENDARIO ---
     function renderizarCalendario() {
         const grid = document.getElementById('calendar-grid');
         grid.innerHTML = '';
 
         const año = fechaActualCalendario.getFullYear();
         const mes = fechaActualCalendario.getMonth();
-
         const meses = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
         document.getElementById('month-label').innerText = `${meses[mes]} ${año}`;
 
-        const diasSemana = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
-        diasSemana.forEach(d => {
+        ['D', 'L', 'M', 'M', 'J', 'V', 'S'].forEach(d => {
             const div = document.createElement('div');
             div.className = 'day-name';
             div.innerText = d;
@@ -760,13 +1047,11 @@
             grid.appendChild(div);
         }
 
-        const hoyStr = new Date().toISOString().split('T')[0];
+        const hoyStr = fechaLocalStr();
 
         for (let dia = 1; dia <= totalDias; dia++) {
             const div = document.createElement('div');
-            const mesFormat = String(mes + 1).padStart(2, '0');
-            const diaFormat = String(dia).padStart(2, '0');
-            const fechaKey = `${año}-${mesFormat}-${diaFormat}`;
+            const fechaKey = `${año}-${String(mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
 
             div.className = 'day-cell';
             div.innerText = dia;
@@ -786,23 +1071,20 @@
         const now = new Date();
         const diffInSeconds = Math.max(0, Math.floor((now - lastSmokedDate) / 1000));
 
-        // 1. Contador Libre de Humo
         const days = Math.floor(diffInSeconds / 86400);
         const hours = Math.floor((diffInSeconds % 86400) / 3600);
         const minutes = Math.floor((diffInSeconds % 3600) / 60);
         const seconds = diffInSeconds % 60;
 
-        document.getElementById('timer').innerText = days > 0 
-            ? `${days}d ${hours}h ${minutes}m ${seconds}s` 
+        document.getElementById('timer').innerText = days > 0
+            ? `${days}d ${hours}h ${minutes}m ${seconds}s`
             : `${hours}h ${minutes}m ${seconds}s`;
 
-        // 2. Rachas y Total de días
         const totalDiasLibres = Object.values(calendarDays).filter(v => v === "free").length;
         document.getElementById('total-days').innerText = `${totalDiasLibres} ${totalDiasLibres === 1 ? 'día' : 'días'}`;
         document.getElementById('current-streak').innerText = `${totalDiasLibres} ${totalDiasLibres === 1 ? 'día' : 'días'}`;
         document.getElementById('longest-streak').innerText = `${totalDiasLibres} ${totalDiasLibres === 1 ? 'día' : 'días'}`;
 
-        // 3. Etapas de Salud (Recovery Journey)
         let etapaActualIndex = 0;
         while (etapaActualIndex < etapasSalud.length && diffInSeconds >= etapasSalud[etapaActualIndex].sec) {
             etapaActualIndex++;
@@ -813,10 +1095,8 @@
         if (etapaActualIndex < etapasSalud.length) {
             const meta = etapasSalud[etapaActualIndex];
             document.getElementById('stage-desc').innerText = meta.desc;
-            
             const progreso = (diffInSeconds / meta.sec) * 100;
             const restante = Math.max(0, meta.sec - diffInSeconds);
-            
             const rHours = String(Math.floor(restante / 3600)).padStart(2, '0');
             const rMins = String(Math.floor((restante % 3600) / 60)).padStart(2, '0');
             const rSecs = String(restante % 60).padStart(2, '0');
@@ -829,10 +1109,8 @@
             document.getElementById('progress-bar').style.width = "100%";
         }
 
-        // 4. Métricas Financieras y Vida
         const hoursFree = diffInSeconds / 3600;
         const cigsAvoided = (cigsPerDay / 24) * hoursFree;
-
         const moneySaved = cigsAvoided * pricePerCig;
         const lifeSavedMinutes = cigsAvoided * 11;
         const lifeHours = Math.floor(lifeSavedMinutes / 60);
@@ -840,6 +1118,43 @@
 
         document.getElementById('money-saved').innerText = `$${moneySaved.toFixed(2)}`;
         document.getElementById('life-saved').innerText = `${lifeHours}h ${lifeMins}m`;
+    }
+
+    // Inicialización con respaldo local y Firebase
+    const backup = leerRespaldoLocal();
+    if (backup) {
+        aplicarDatos(backup);
+        document.getElementById('status').innerText = "Respaldo local";
+    } else {
+        calcularFechaInicioDesdeCalendario();
+        renderizarCalendario();
+        renderizarActividades();
+        renderizarAlarmas();
+        actualizarTodo();
+    }
+
+    try {
+        app = initializeApp(firebaseConfig);
+        db = getDatabase(app);
+        userRef = ref(db, 'usuario_demo');
+        firebaseReady = true;
+
+        onValue(userRef, (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                aplicarDatos(data);
+                guardarRespaldoLocal(data);
+                document.getElementById('status').innerText = "Sincronizado";
+            } else {
+                document.getElementById('status').innerText = "Conectado";
+            }
+        }, (err) => {
+            console.warn("Firebase lectura limitada:", err);
+            document.getElementById('status').innerText = "Modo local";
+        });
+    } catch (e) {
+        console.warn("Firebase no disponible:", e);
+        document.getElementById('status').innerText = "Modo local";
     }
 
     setInterval(actualizarTodo, 1000);
