@@ -488,7 +488,7 @@
 <div class="container">
     <header>
         <h1>Daybreath</h1>
-        <span id="status" class="status-badge">Cargando...</span>
+        <span id="status" class="status-badge">Vista previa local</span>
     </header>
 
     <!-- CARD 1: CONTADOR PRINCIPAL Y RACHA -->
@@ -546,7 +546,7 @@
     <div class="card" id="alarms-card">
         <div class="card-header">• Alarmas de apoyo (Android)</div>
         <div style="font-size: 12px; color: var(--text-sub); margin-bottom: 10px;">
-            Activas mientras Daybreath esté abierta o instalada como acceso directo. Para despertar el teléfono bloqueado, duplica el horario en la alarma nativa.
+            Sirena repetitiva al máximo volumen interno mientras la app esté abierta. Para despertar el teléfono bloqueado, duplica la hora en la app Reloj.
         </div>
 
         <div class="alarm-form">
@@ -566,11 +566,11 @@
         </div>
 
         <div class="alarm-actions">
-            <button type="button" id="test-alarm-btn" class="action-btn" style="margin-top: 0;">Probar sonido</button>
+            <button type="button" id="test-alarm-btn" class="action-btn" style="margin-top: 0;">Probar sirena</button>
             <button type="button" id="perm-alarm-btn" class="action-btn" style="margin-top: 0;">Permiso avisos</button>
         </div>
         <div id="alarm-perm-status" class="alarm-perm-status">
-            Estado de avisos: toca "Permiso avisos" o usa sonido y vibración en pantalla.
+            Estado de avisos: toca "Permiso avisos" o usa sirena y vibración en pantalla.
         </div>
 
         <div id="alarms-list" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;"></div>
@@ -669,6 +669,7 @@
     let alarms = [];
     let selectedAlarmDays = [0, 1, 2, 3, 4, 5, 6];
     let activeAlarmId = null;
+    let alarmSoundInterval = null;
 
     let fechaHabitos = new Date();
     let fechaActualCalendario = new Date();
@@ -718,12 +719,9 @@
 
     function mostrarAvisoModal(titulo, mensaje) {
         const backdrop = document.getElementById('app-modal');
-        const titleEl = document.getElementById('modal-title');
-        const bodyEl = document.getElementById('modal-body');
+        document.getElementById('modal-title').textContent = titulo;
+        document.getElementById('modal-body').textContent = mensaje;
         const actionsEl = document.getElementById('modal-actions');
-
-        titleEl.textContent = titulo;
-        bodyEl.textContent = mensaje;
         actionsEl.innerHTML = '';
 
         const okBtn = document.createElement('button');
@@ -737,12 +735,9 @@
 
     function confirmarModal(titulo, mensaje, onConfirm) {
         const backdrop = document.getElementById('app-modal');
-        const titleEl = document.getElementById('modal-title');
-        const bodyEl = document.getElementById('modal-body');
+        document.getElementById('modal-title').textContent = titulo;
+        document.getElementById('modal-body').textContent = mensaje;
         const actionsEl = document.getElementById('modal-actions');
-
-        titleEl.textContent = titulo;
-        bodyEl.textContent = mensaje;
         actionsEl.innerHTML = '';
 
         const cancelBtn = document.createElement('button');
@@ -816,7 +811,7 @@
         guardarRespaldoLocal(payload);
 
         if (!firebaseReady || !userRef) {
-            document.getElementById('status').innerText = "Local";
+            document.getElementById('status').innerText = "Vista previa local";
             return;
         }
 
@@ -825,7 +820,7 @@
             document.getElementById('status').innerText = "Sincronizado";
         } catch (e) {
             console.error("Error al guardar:", e);
-            document.getElementById('status').innerText = "Local (sin red)";
+            document.getElementById('status').innerText = "Vista previa local";
         }
     }
 
@@ -983,25 +978,42 @@
         cookie.innerHTML = `<strong>¡Excelente!</strong> ${actividad.nombre}: ${actividad.frase}`;
     }
 
-    // --- ALARMAS ANDROID ---
-    function reproducirTonoAlarma() {
+    // --- ALARMAS ANDROID (SIRENA REPETITIVA AL 100% INTERNO) ---
+    function detenerTonoAlarma() {
+        if (alarmSoundInterval) {
+            clearInterval(alarmSoundInterval);
+            alarmSoundInterval = null;
+        }
+        try {
+            if (navigator.vibrate) {
+                navigator.vibrate(0);
+            }
+        } catch (e) {
+            console.warn("Vibración no disponible:", e);
+        }
+    }
+
+    function reproducirRafagaAlarma() {
         try {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (AudioCtx) {
                 const ctx = new AudioCtx();
+                if (ctx.state === 'suspended') {
+                    ctx.resume();
+                }
+
                 const now = ctx.currentTime;
-                [0, 0.35, 0.7, 1.05].forEach((offset) => {
+                [0, 0.25, 0.5, 0.75].forEach((offset, i) => {
                     const osc = ctx.createOscillator();
                     const gain = ctx.createGain();
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(880, now + offset);
-                    gain.gain.setValueAtTime(0.001, now + offset);
-                    gain.gain.exponentialRampToValueAtTime(0.22, now + offset + 0.03);
-                    gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.28);
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(i % 2 === 0 ? 1100 : 1450, now + offset);
+                    gain.gain.setValueAtTime(1.0, now + offset);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + offset + 0.22);
                     osc.connect(gain);
                     gain.connect(ctx.destination);
                     osc.start(now + offset);
-                    osc.stop(now + offset + 0.3);
+                    osc.stop(now + offset + 0.23);
                 });
             }
         } catch (e) {
@@ -1010,11 +1022,17 @@
 
         try {
             if (navigator.vibrate) {
-                navigator.vibrate([400, 200, 400, 200, 600]);
+                navigator.vibrate([500, 150, 500, 150, 500]);
             }
         } catch (e) {
             console.warn("Vibración no disponible:", e);
         }
+    }
+
+    function reproducirTonoAlarma() {
+        detenerTonoAlarma();
+        reproducirRafagaAlarma();
+        alarmSoundInterval = setInterval(reproducirRafagaAlarma, 1500);
     }
 
     const etiquetasDias = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
@@ -1090,13 +1108,18 @@
         guardarEnFirebase();
     });
 
-    document.getElementById('test-alarm-btn').addEventListener('click', reproducirTonoAlarma);
+    document.getElementById('test-alarm-btn').addEventListener('click', () => {
+        reproducirTonoAlarma();
+        const banner = document.getElementById('alarm-banner');
+        document.getElementById('alarm-banner-text').textContent = 'Prueba de sirena activa (1100Hz / 1450Hz).';
+        banner.hidden = false;
+    });
 
     document.getElementById('perm-alarm-btn').addEventListener('click', async () => {
         const aviso = document.getElementById('alarm-perm-status');
         if (!('Notification' in window)) {
             if (aviso) {
-                aviso.textContent = 'Sin notificaciones del sistema aquí: se usará sonido y vibración en pantalla.';
+                aviso.textContent = 'Sin notificaciones del sistema aquí: se usará sirena y vibración en pantalla.';
             }
             return;
         }
@@ -1105,21 +1128,23 @@
             if (aviso) {
                 aviso.textContent = perm === 'granted'
                     ? 'Avisos del sistema activados.'
-                    : 'Permiso no concedido; se usará sonido y vibración en pantalla.';
+                    : 'Permiso no concedido; se usará sirena y vibración en pantalla.';
             }
         } catch (e) {
             if (aviso) {
-                aviso.textContent = 'No se pudo solicitar permiso aquí; se usará sonido y vibración en pantalla.';
+                aviso.textContent = 'No se pudo solicitar permiso aquí; se usará sirena y vibración en pantalla.';
             }
         }
     });
 
     document.getElementById('dismiss-alarm-btn').addEventListener('click', () => {
+        detenerTonoAlarma();
         activeAlarmId = null;
         document.getElementById('alarm-banner').hidden = true;
     });
 
     document.getElementById('snooze-alarm-btn').addEventListener('click', () => {
+        detenerTonoAlarma();
         const base = new Date(Date.now() + 5 * 60000);
         const hh = String(base.getHours()).padStart(2, '0');
         const mm = String(base.getMinutes()).padStart(2, '0');
@@ -1275,11 +1300,10 @@
         document.getElementById('life-saved').innerText = `${lifeHours}h ${lifeMins}m`;
     }
 
-    // Inicialización con respaldo local y Firebase
+    // Inicialización con localStorage como almacenamiento principal en vista previa
     const backup = leerRespaldoLocal();
     if (backup) {
         aplicarDatos(backup);
-        document.getElementById('status').innerText = "Respaldo local";
     } else {
         calcularFechaInicioDesdeCalendario();
         renderizarCalendario();
@@ -1287,7 +1311,9 @@
         renderizarAlarmas();
         actualizarTodo();
     }
+    document.getElementById('status').innerText = "Vista previa local";
 
+    // Sincronización opcional con Firebase envuelta de forma segura
     try {
         app = initializeApp(firebaseConfig);
         db = getDatabase(app);
@@ -1300,16 +1326,14 @@
                 aplicarDatos(data);
                 guardarRespaldoLocal(data);
                 document.getElementById('status').innerText = "Sincronizado";
-            } else {
-                document.getElementById('status').innerText = "Conectado";
             }
         }, (err) => {
             console.warn("Firebase lectura limitada:", err);
-            document.getElementById('status').innerText = "Modo local";
+            document.getElementById('status').innerText = "Vista previa local";
         });
     } catch (e) {
         console.warn("Firebase no disponible:", e);
-        document.getElementById('status').innerText = "Modo local";
+        document.getElementById('status').innerText = "Vista previa local";
     }
 
     setInterval(actualizarTodo, 1000);
